@@ -2,7 +2,7 @@ Multivariate statistical analysis built in **R** and **R Markdown** using `Facto
 1. **Principal Component Analysis (PCA)** on *Sphagnum* moss biochemistry to reproduce and validate findings from Bengtsson et al. (2018).
 2. **Correspondence Analysis (CA)** on 2018 French vocational education enrollments across national academies.
 
-> **Live Report (in French):** [View the rendered HTML report](https://remyarmah-beep.github.io/peat-bog-pipeline/) *(enabled via GitHub Pages)*
+> **Live Report:** [View the rendered HTML report](https://remyarmah-beep.github.io/peat-bog-pipeline/) *(enabled via GitHub Pages)*
 
 ---
 
