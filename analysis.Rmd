@@ -1,0 +1,203 @@
+---
+title: "Multivariate Data Analysis in R: Sphagnum Biochemistry & Vocational Education Demographics"
+author: "Rameih Mohdar"
+date: "2026-11-30"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(FactoMineR)
+```
+
+# Part I: *Sphagnum* Moss Biochemistry & Peat Bog Quality (PCA)
+
+This first study investigates the biochemical composition and litter quality of peat bogs formed by different *Sphagnum* species, reproducing and cross-checking the results published by Bengtsson et al. (2018).
+
+## 1. Data Loading & Taxonomic Structure
+
+We load the `moss.txt` dataset using the `sample` column as row identifiers and inspect its dimensions, species diversity, and taxonomic sections (subgenera).
+
+```{r}
+dat <- read.table("moss.txt", sep = ",", row.names = "sample", header = TRUE, stringsAsFactors = TRUE)
+
+# Dataset dimensions (90 samples, 29 variables)
+dim(dat)
+
+# Species names and count (15 species)
+levels(dat$species.name)
+nlevels(dat$species.name)
+
+# Subgenus / section names and count (4 sections)
+levels(dat$section)
+nlevels(dat$section)
+```
+
+## 2. Biochemical Correlation Analysis
+
+We isolate the seven core biochemical variables into `dat2` and compute the pairwise correlation matrix (handling missing values via `pairwise.complete.obs`).
+
+```{r}
+dat2 <- dat[, c("HC_mg_g", "sphagn_litter_mg_g", "phenolics_TA_mg_g", "KL_mg_g",
+                "solubleKL_perc_of_totalKL", "totalKL_mg_g", "CEC_meq_g")]
+
+mcor <- round(cor(dat2, use = "pairwise.complete.obs"), 3)
+mcor
+```
+
+**Validation Note:** Comparing `mcor` against Table 3 of Bengtsson et al. (2018) reveals a **sign discrepancy** in the source publication for the correlation between holocellulose (`HC_mg_g`) and total Klason lignin (`totalKL_mg_g`).
+
+## 3. Principal Component Analysis (PCA)
+
+We construct a clean subset `dat3` containing five active quantitative variables (holocellulose, sphagnan, soluble phenolics, total Klason lignin, and cation exchange capacity `CEC`) alongside `species.code` as a qualitative supplementary variable, removing rows with missing values.
+
+```{r}
+dat3 <- data.frame(
+  row.names = NULL,
+  holocellulose = dat$HC_mg_g,
+  sphagnan = dat$sphagn_litter_mg_g,
+  "soluble phenolics" = dat$phenolics_TA_mg_g,
+  "total Klason lignin" = dat$totalKL_mg_g,
+  species.code = dat$species.code,
+  CEC = dat$CEC_meq_g
+)
+
+dat3 <- dat3[complete.cases(dat3), ]
+
+res <- PCA(dat3, quali.sup = 5, graph = FALSE)
+plot.PCA(res, choix = "var", title = "Correlation Circle of Biochemical Variables (PCA)")
+```
+
+The correlation circle closely matches Figure 2 of the original study, with minor percentage differences attributable to filtering incomplete cases prior to running the PCA.
+
+```{r}
+res$eig
+```
+
+The first two principal components explain **73.58%** of the total variance (**51.08%** on Dimension 1 and **22.50%** on Dimension 2).
+
+## 4. Subgenus Differentiation & Metabolic Interpretation
+
+Projecting the supplementary `species.code` labels onto the individual factor map reveals distinct clustering by taxonomic section:
+
+```{r}
+plot(res, choix = "ind", invisible = "ind", col.quali = "black",
+     title = "Projection of Sphagnum Species (Supplementary Variable)")
+```
+
+To verify this grouping explicitly, we add `section` as a second qualitative supplementary variable (`resc`, which preserves the exact same active dimensions as `res`) and color-code the factor map by subgenus:
+
+```{r}
+dat3c <- data.frame(
+  row.names = NULL,
+  holocellulose = dat$HC_mg_g,
+  section = dat$section,
+  sphagnan = dat$sphagn_litter_mg_g,
+  "soluble phenolics" = dat$phenolics_TA_mg_g,
+  "total Klason lignin" = dat$totalKL_mg_g,
+  species.code = dat$species.code,
+  CEC = dat$CEC_meq_g
+)
+dat3c <- dat3c[complete.cases(dat3c), ]
+
+resc <- PCA(dat3c, quali.sup = c(6, 2), graph = FALSE)
+plot(resc, choix = "ind", label = "quali", habillage = 2,
+     title = "Distribution of Samples and Species by Subgenus")
+```
+
+**Biochemical Takeaways:**
+
+* **Dimension 1 (51.08%)** separates species rich in recalcitrant and structural metabolites—sphagnan, CEC, total Klason lignin, and soluble phenolics (right)—from metabolite-poor species (left).
+* **Dimension 2 (22.50%)** separates species with high holocellulose content (top) from those with low holocellulose content (bottom).
+* ***Acutifolia*** (`WA`, `CA`, `RU`, etc.) clusters on the **right**, characterized by high concentrations of sphagnan, CEC, Klason lignin, and soluble phenolics.
+* ***Cuspidata*** (`BA`, `AN`, `FA`, `CU`, etc.) clusters on the **left**, indicating low levels of those same metabolites.
+* ***Sphagnum*** (`PA`, `MG`, etc.) occupies the **lower region**, reflecting lower holocellulose content.
+
+---
+
+# Part II: French Vocational Education Demographics in 2018 (CA)
+
+This second study examines the structural relationship between vocational diploma tracks and geographic academies across France using public Ministry of Education enrollment records.
+
+## 1. Data Filtering & Variable Overview
+
+We load `fr-en-carto-pro-effectifs.txt` and filter for the **2018** academic year across three target variables: `Type.de.diplôme`, `Académie`, and `Nombre.d.élèves`.
+
+```{r}
+data <- read.table("fr-en-carto-pro-effectifs.txt", sep = ";", header = TRUE, stringsAsFactors = TRUE)
+data <- data[data$Rentrée.scolaire == "2018", c("Type.de.diplôme", "Académie", "Nombre.d.élèves")]
+
+dim(data)
+nlevels(data$Académie)
+nlevels(data$Type.de.diplôme)
+```
+
+The filtered dataset comprises **29,659 records** across **3 variables**:
+
+* `Nombre.d.élèves`: **quantitative** variable (student headcount).
+* `Académie`: **qualitative** variable with **36 categories**.
+* `Type.de.diplôme`: **qualitative** variable with **9 categories**.
+
+## 2. Contingency Table Construction & Cleaning
+
+We first verify the total 2018 enrollment for `BAC PROFESSIONNEL` in the `POITIERS` academy as a reference benchmark, then populate a $9 \times 36$ contingency table (`tab`) aggregating student counts across all diploma-academy pairs.
+
+```{r}
+# Reference benchmark check
+sum(data$Nombre.d.élèves[data$Type.de.diplôme == "BAC PROFESSIONNEL" & data$Académie == "POITIERS"])
+
+# Initialize and label the contingency table
+tab <- as.table(matrix(nrow = 9, ncol = 36))
+rownames(tab) <- levels(data$Type.de.diplôme)
+colnames(tab) <- levels(data$Académie)
+
+# Populate cell counts
+for (i in rownames(tab)) {
+  for (j in colnames(tab)) {
+    tab[i, j] <- sum(data$Nombre.d.élèves[i == data$Type.de.diplôme & j == data$Académie])
+  }
+}
+
+# Cross-check against benchmark
+tab["BAC PROFESSIONNEL", "POITIERS"]
+```
+
+Next, we check for empty columns (academies with zero total enrollments in 2018) and low-volume rows (diploma tracks with fewer than 100 students nationwide):
+
+```{r}
+# Identify and remove empty academies (Normandie had 0 records in 2018)
+colnames(tab)[colSums(tab) == 0]
+tab <- tab[, colSums(tab) != 0]
+
+# Check for diplomas with fewer than 100 students (none found)
+rownames(tab)[rowSums(tab) < 100]
+```
+
+## 3. Correspondence Analysis (CA) & Spatial Interpretation
+
+We run a Correspondence Analysis on the cleaned contingency table and inspect the factorial map, eigenvalues, and cosine squared ($\cos^2$) representation quality for each academy.
+
+```{r fig.width=11, fig.height=8, out.width="100%"}
+res2 <- CA(tab, graph = FALSE)
+plot.CA(res2, cex = 0.75,
+        title = "Correspondence Analysis (Vocational Diplomas × Academies, 2018)")
+res2$eig
+res2$col$cos2
+```
+
+**Demographic Takeaways:**
+
+* The first factorial plane captures **84.15%** of total inertia (**65.13%** on Dimension 1 and **19.02%** on Dimension 2), providing a highly reliable two-dimensional summary.
+* **Arts diplomas** (`BMA`, `DMA`, `DN MADE`) cluster on the **left** side of Dimension 1, whereas **CAP** tracks sit on the **right**.
+* **Paris** separates sharply from all other academies on the far left alongside the arts diplomas, reflecting a strong geographic concentration of arts enrollments in the capital—an interpretation confirmed by Paris's high $\cos^2$ quality of representation on the plane.
+
+---
+
+# References & Data Sources
+
+* Bengtsson, F., Rydin, H., & Hájek, T. (2018). Biochemical determinants of litter quality in 15 species of *Sphagnum*. *Plant and Soil*, 425, 161–176.
+* Ministère de l'Éducation nationale (2018). *Effectifs d'apprenants dans les diplômes de la voie professionnelle* (Open Data).
